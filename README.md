@@ -10,11 +10,13 @@ Die App bringt dafür clang 18.1.8 und lld mit.
 ## Installieren
 
 Die vollständige Anleitung mit Fehlerbehebung steht in [INSTALL.md](INSTALL.md).
+Direkt zur Datei: <https://cppstudio-download-ebqwaa-preview.freebuff.site/cpp-studio-1.0.0-arm64.apk>
 
 1. `cpp-studio-1.0.0-arm64.apk` auf das Tablet kopieren und installieren
    (Android 8.0 oder neuer, arm64-Gerät, z. B. Samsung Galaxy Tab S10 FE).
-   Die Datei liegt im Projektordner unter `dist/`; Größe 94.923.574 Bytes,
-   SHA-256 `1fd1a08c2173a2df3a95afa67dcbac836060ce10aaffaa70569d443561b41a82`.
+   Die Datei liegt im Projektordner unter `dist/` und auf der Download-Seite
+   <https://cppstudio-download-ebqwaa-preview.freebuff.site>; Größe 94.923.206 Bytes,
+   SHA-256 `b7de1e0aefdee981223653460bd5414780e73478b5387d3d44891eb53ec0c281`.
 2. Beim ersten Start entpackt die App einmalig den Compiler (ca. 50 MB,
    wenige Sekunden). Danach funktioniert alles offline.
 3. Menü → **Compiler prüfen** startet einen echten Testlauf:

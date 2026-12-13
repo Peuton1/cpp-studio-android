@@ -4,6 +4,9 @@ build/
 app/build/
 local.properties
 dist/
+
+# Download-Seite (nur fuer die Auslieferung, enthaelt den Upload-Token)
+site/
 *.iml
 .idea/
 .kotlin/

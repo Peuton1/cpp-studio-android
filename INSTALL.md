@@ -10,21 +10,27 @@ installieren, Compiler prüfen, Programm schreiben und starten.
 | Gerät | Android-Tablet mit **arm64** (z. B. Samsung Galaxy Tab S10 FE) |
 | Android | 8.0 oder neuer |
 | Datei | `cpp-studio-1.0.0-arm64.apk` |
-| Größe | 94.923.574 Bytes (ca. 90,5 MiB) |
-| SHA-256 | `1fd1a08c2173a2df3a95afa67dcbac836060ce10aaffaa70569d443561b41a82` |
+| Größe | 94.923.206 Bytes (ca. 90,5 MiB) |
+| SHA-256 | `b7de1e0aefdee981223653460bd5414780e73478b5387d3d44891eb53ec0c281` |
 | Internet | nur für den Download nötig, die App arbeitet offline |
 
 Die Datei liegt im Projektordner unter `dist/cpp-studio-1.0.0-arm64.apk`.
 Im Chat öffnet der Link in der rechten Leiste die Datei; dort kannst du sie
 herunterladen.
 
+Zusätzlich liegt sie auf einer Download-Seite mit direkter Datei:
+
+- Seite: <https://cppstudio-download-ebqwaa-preview.freebuff.site>
+- Datei: <https://cppstudio-download-ebqwaa-preview.freebuff.site/cpp-studio-1.0.0-arm64.apk>
+
 ## 2. Datei auf das Tablet bringen
 
 Weg A – Download auf dem Tablet:
 
-1. Öffne den Chat auf dem Tablet.
-2. Tippe auf den Link `cpp-studio-1.0.0-arm64.apk`.
-3. Lade die Datei herunter. Sie landet im Ordner **Downloads**.
+1. Öffne im Browser des Tablets die Seite
+   <https://cppstudio-download-ebqwaa-preview.freebuff.site>.
+2. Tippe auf **APK herunterladen**.
+3. Die Datei landet im Ordner **Downloads**.
 
 Weg B – über USB:
 

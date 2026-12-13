@@ -35,6 +35,7 @@ Untersucht und festgelegt wurden:
 | Import/Export über SAF | UNGETESTET | Code vorhanden, Gerät fehlt |
 | Konsole, Abbrechen, Statuszeile | UNGETESTET | Code vorhanden, Gerät fehlt |
 | Rotation, Tablet-Layout, Tastatur, S Pen | UNGETESTET | Code vorhanden, Gerät fehlt |
+| Download der APK von der Download-Seite | FUNKTIONIERT | 94.923.206 Bytes, SHA-256 gleich |
 
 „UNGETESTET“ heißt: implementiert und kompiliert, aber nicht auf Android
 ausgeführt. Das wird hier nicht als fertig bezeichnet.
@@ -58,6 +59,7 @@ ausgeführt. Das wird hier nicht als fertig bezeichnet.
 - Startprüfung: `clang --version` wird ausgeführt und die echte Version angezeigt.
 - Einstellungen: C++-Standard, Schriftgröße, Hell/Dunkel/System, Projektbuild.
 - Tastaturkürzel und Layout für Quer- und Hochformat.
+- Download-Seite mit direkter APK (byte-gleich geprüft).
 
 ## C. Behobene Fehler
 
@@ -84,6 +86,10 @@ ausgeführt. Das wird hier nicht als fertig bezeichnet.
 | Binärdateien wurden als Text geöffnet | Datenverlust möglich | NUL-Byte-Prüfung vor dem Öffnen | Build + Tests grün |
 | Compiler wurde erst beim ersten Build geprüft | Fehler zeigte sich spät | `clang --version` beim Start, echte Version in der Konsole | Build + Tests grün |
 | Rotation nahm der Editor die Tastatur weg | Tippen ging nach Drehen verloren | Fokus nur, wenn keine Datei offen ist | Build + Tests grün |
+| `F10` startete das Programm eines anderen Projekts | falsches Binary lief still | Start nur, wenn der Ordner zum aktiven Tab passt | Build + Tests grün |
+| Projektbuild kompilierte alte Inhalte anderer Tabs | veralteter Code im Binary | vor dem Build alle offenen Dateien des Ordners speichern | Build + Tests grün |
+| Löschen verwarf ungespeicherte Änderungen | Datenverlust ohne Hinweis | offene Dateien im Löschbereich vorher speichern | Build + Tests grün |
+| Selbsttest ließ sich nicht abbrechen | Stop-Knopf wirkungslos | eigener Prozess-Handle, Abbruch meldet „abgebrochen“ | Build + Tests grün |
 
 ## D. Offene Punkte und Einschränkungen
 
@@ -95,9 +101,10 @@ ausgeführt. Das wird hier nicht als fertig bezeichnet.
 3. **Kein Debugger, kein CMake/Make.** Bewusst außerhalb des Umfangs.
 4. **Toolchain nicht im Repository.** Rund 150 MB; GitHub lehnt Dateien über
    100 MB ab. `tools/fetch-toolchain.sh` reproduziert sie.
-5. **Release-APK nicht auf GitHub-Releases.** Die verfügbare GitHub-Anbindung
-   kann keine 95-MB-Binärdatei hochladen. Die APK wird im Chat übergeben und
-   entsteht mit den Build-Schritten aus dem README neu.
+5. **Kein Asset auf der GitHub-Release-Seite.** Die GitHub-Anbindung nimmt die
+   95-MB-Datei nicht an (Upload nur über den Dateispeicher des Chats, Grenze
+   25 MB). Die APK liegt deshalb auf der Download-Seite und im Chat; die
+   Release-Seite und die Dokumentation verlinken dorthin.
 6. **Erster Start dauert.** Der Compiler wird einmalig entpackt (ca. 50 MB).
 7. **`targetSdk 28`** ist für Sideloading gedacht, nicht für Google Play.
 8. **Kein Autosave.** Ungespeicherte Änderungen gehen verloren, wenn Android den
@@ -128,6 +135,7 @@ Automatisch ausgeführt in dieser Umgebung:
 | C++23 | PASS | `C++23 1` |
 | Große Datei (1500 Funktionen) | PASS | übersetzt und läuft |
 | APK-Signatur und Manifest | PASS | `com.cppstudio`, arm64, `extractNativeLibs=true` |
+| Download von der Download-Seite | PASS | 94.923.206 Bytes, SHA-256 gleich, Signatur gültig |
 | Klon des Repositories baut | PASS | frischer Klon, 29 Tests, Debug-APK |
 | Gerätetests (Tests 1–17 auf dem Tablet) | NICHT AUSGEFÜHRT | kein Gerät verfügbar |
 | Offlinebetrieb auf dem Gerät | NICHT AUSGEFÜHRT | App hat keine Internet-Berechtigung |
@@ -145,7 +153,9 @@ Die Hosttests prüfen die Testprogramme, **nicht** die Android-Toolchain.
 | minSdk / targetSdk / compileSdk | 26 / 28 / 35 |
 | Build-Varianten | debug und release (signiert) |
 | Debug-APK | 104 MB |
-| Release-APK | 94.923.574 Bytes (ca. 90,5 MiB), signiert |
+| Release-APK | 94.923.206 Bytes (ca. 90,5 MiB), signiert |
+| SHA-256 der APK | `b7de1e0aefdee981223653460bd5414780e73478b5387d3d44891eb53ec0c281` |
+| Download | <https://cppstudio-download-ebqwaa-preview.freebuff.site> (byte-gleich geprüft) |
 | Zertifikat SHA-256 | `857b552d5c588fb144b921fda401ad31398fe096541825b378956b0f92c7cbe7` |
 | Build-Erfolg | ja, `BUILD SUCCESSFUL` |
 | Dateiname | `cpp-studio-1.0.0-arm64.apk` |
@@ -154,8 +164,8 @@ Die Hosttests prüfen die Testprogramme, **nicht** die Android-Toolchain.
 ## G. Abschlussstatus
 
 **EINGESCHRÄNKT FERTIG** – alle Kernfunktionen sind implementiert, der Build
-ist erfolgreich und die prüfbaren Teile sind getestet. Die Gerätetests fehlen;
-deshalb wird die App nicht als „fertig“ bezeichnet.
+ist erfolgreich, die prüfbaren Teile sind getestet und die APK ist herunterladbar.
+Die Gerätetests fehlen; deshalb wird die App nicht als „fertig“ bezeichnet.
 
 ## Testanleitung für das Tablet
 
