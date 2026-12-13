@@ -96,7 +96,14 @@ object CommandBuilder {
         }
         args += "-o"
         args += options.output
+        // This clang was built with CLANG_LINK_CLANG_DYLIB, so its driver appends
+        // `-lclang-cpp` to every link job. That library lives in the native library
+        // directory, not in the sysroot, so the linker needs that path. `--as-needed`
+        // drops the library again: user programs do not use clang symbols, and loading
+        // the ~50 MB library into every program would be wasted memory.
+        args += "-Wl,--as-needed"
         args += "-L${paths.cppLibDir}"
+        args += "-L${paths.nativeLibDir}"
         args += "-lc++_shared"
         return args
     }
@@ -104,6 +111,10 @@ object CommandBuilder {
     fun languageOf(path: String): String {
         return if (path.lowercase().endsWith(".c")) "c" else "c++"
     }
+
+    /** Library search path for the linker: sysroot first, then the bundled shared libraries. */
+    fun librarySearchPaths(paths: ToolchainPaths): List<String> =
+        listOf(paths.cppLibDir, paths.nativeLibDir)
 
     /** Command line for display in the console; long paths are kept readable. */
     fun pretty(command: List<String>): String = command.joinToString(" ")

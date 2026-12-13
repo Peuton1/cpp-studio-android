@@ -21,8 +21,8 @@ android {
         // The app must be allowed to exec the binaries it builds. Android 10+ blocks
         // exec() from the app data directory for apps that target API 29 or newer.
         targetSdk = 28
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         ndk {
             abiFilters += "arm64-v8a"
         }

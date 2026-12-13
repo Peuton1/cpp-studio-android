@@ -39,6 +39,33 @@ class CommandBuilderTest {
         assertTrue(command.contains("-lc++_shared"))
     }
 
+    /**
+     * The bundled clang appends `-lclang-cpp` to every link because it was built with
+     * CLANG_LINK_CLANG_DYLIB. Without the native library directory on the search path
+     * the linker fails with `library "libclang-cpp.so" not found`.
+     */
+    @Test
+    fun `linker searches the native library directory and drops unused clang libraries`() {
+        val command = CommandBuilder.build(
+            paths,
+            CompileOptions(listOf("/p/main.cpp"), "/p/program")
+        )
+        assertTrue(command.contains("-L/data/app/lib/arm64"))
+        assertTrue(command.contains("-Wl,--as-needed"))
+        assertEquals(
+            listOf(
+                "/data/user/0/com.cppstudio/files/toolchain/sysroot/usr/lib/aarch64-linux-android",
+                "/data/app/lib/arm64"
+            ),
+            CommandBuilder.librarySearchPaths(paths)
+        )
+        // The native path must come after the sysroot so libc++_shared resolves as before.
+        assertTrue(
+            command.indexOf("-L/data/app/lib/arm64") >
+                command.indexOf("-L/data/user/0/com.cppstudio/files/toolchain/sysroot/usr/lib/aarch64-linux-android")
+        )
+    }
+
     @Test
     fun `selected standard reaches clang`() {
         for (standard in listOf("17", "20", "23")) {
