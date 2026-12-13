@@ -142,7 +142,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Asks the bundled clang for its version. This proves that the multicall driver
-     * dispatches and that the shared libraries are found before the first real build.
+     * starts and that its shared libraries are found before the first real build.
      */
     private suspend fun probeCompiler(): String? = withContext(Dispatchers.IO) {
         try {
@@ -171,6 +171,33 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 "Der Compiler antwortet nicht. Bitte „Compiler prüfen“ im Menü starten.",
                 LineKind.ERROR
             )
+            diagnoseCompiler()
+        }
+    }
+
+    /**
+     * Prints what the app actually sees when the compiler cannot start. The Android
+     * loader reports a missing shared library, so the file list and the paths are the
+     * facts needed to find the cause.
+     */
+    private suspend fun diagnoseCompiler() = withContext(Dispatchers.IO) {
+        try {
+            val paths = toolchain.paths()
+            console.line("--- Diagnose ---", LineKind.INFO)
+            console.line("App-Bibliotheksordner: ${paths.nativeLibDir}", LineKind.INFO)
+            val files = File(paths.nativeLibDir).listFiles()?.sortedBy { it.name }
+            if (files.isNullOrEmpty()) {
+                console.line("  (leer oder nicht lesbar)", LineKind.ERROR)
+            } else {
+                files.forEach { file ->
+                    console.line("  ${file.name}  ${file.length() / 1024} KiB", LineKind.INFO)
+                }
+            }
+            console.line("Sysroot: ${paths.sysroot}", LineKind.INFO)
+            console.line("Resource-Dir: ${paths.resourceDir}", LineKind.INFO)
+            console.line("Suchpfad für Programme: ${paths.runtimeLibraryPath}", LineKind.INFO)
+        } catch (e: Exception) {
+            console.line("Diagnose fehlgeschlagen: ${e.message}", LineKind.ERROR)
         }
     }
 
@@ -788,6 +815,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 console.line("Selbsttest fehlgeschlagen. Bitte die Ausgabe oben prüfen.", LineKind.ERROR)
                 statusText = "Selbsttest fehlgeschlagen"
+                diagnoseCompiler()
             }
         }
     }
