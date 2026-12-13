@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -133,6 +135,8 @@ private fun StudioContent(vm: StudioViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    // In portrait the explorer is an overlay and must not hide the editor on start.
+    var portraitExplorer by remember { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importFromUri(uri)
@@ -144,10 +148,13 @@ private fun StudioContent(vm: StudioViewModel) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         vm.boot()
-        try {
-            focusRequester.requestFocus()
-        } catch (e: IllegalStateException) {
-            // Focus is best effort.
+        // Only take focus when no file is open; after a rotation the editor keeps it.
+        if (vm.activeTab == null) {
+            try {
+                focusRequester.requestFocus()
+            } catch (e: IllegalStateException) {
+                // Focus is best effort.
+            }
         }
     }
 
@@ -206,6 +213,7 @@ private fun StudioContent(vm: StudioViewModel) {
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent(shortcutHandler),
@@ -225,7 +233,7 @@ private fun StudioContent(vm: StudioViewModel) {
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = { vm.toggleExplorer() }) {
+                    IconButton(onClick = { if (landscape) vm.toggleExplorer() else portraitExplorer = !portraitExplorer }) {
                         Icon(Icons.Default.Menu, contentDescription = "Dateiexplorer")
                     }
                 },
@@ -329,6 +337,7 @@ private fun StudioContent(vm: StudioViewModel) {
                             onNewFile = onNewFile,
                             onNewFolder = onNewFolder,
                             onNewProject = onNewProject,
+                            onClose = { vm.toggleExplorer() },
                             onFileOpened = {}
                         )
                         VerticalDivider()
@@ -349,7 +358,7 @@ private fun StudioContent(vm: StudioViewModel) {
                         ConsolePane(vm, Modifier.height(200.dp))
                     }
                 }
-                if (vm.explorerVisible) {
+                if (portraitExplorer) {
                     Row(Modifier.fillMaxSize()) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(0.82f).fillMaxHeight(),
@@ -362,7 +371,8 @@ private fun StudioContent(vm: StudioViewModel) {
                                 onNewFile = onNewFile,
                                 onNewFolder = onNewFolder,
                                 onNewProject = onNewProject,
-                                onFileOpened = { vm.toggleExplorer() }
+                                onClose = { portraitExplorer = false },
+                                onFileOpened = { portraitExplorer = false }
                             )
                         }
                         Box(
@@ -370,7 +380,7 @@ private fun StudioContent(vm: StudioViewModel) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .background(Color.Black.copy(alpha = 0.35f))
-                                .clickable { vm.toggleExplorer() }
+                                .clickable { portraitExplorer = false }
                         )
                     }
                 }
@@ -430,7 +440,11 @@ private fun StudioContent(vm: StudioViewModel) {
 
 @Composable
 private fun StatusBar(vm: StudioViewModel) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
+    // Keeps the status line above the gesture navigation bar (edge-to-edge is on).
+    Surface(
+        modifier = Modifier.navigationBarsPadding(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -712,6 +726,7 @@ private fun ExplorerPane(
     onNewFile: () -> Unit,
     onNewFolder: () -> Unit,
     onNewProject: () -> Unit,
+    onClose: () -> Unit,
     onFileOpened: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(setOf<String>()) }
@@ -750,7 +765,7 @@ private fun ExplorerPane(
             IconButton(onClick = onNewProject, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Default.Add, contentDescription = "Neues Projekt", modifier = Modifier.size(19.dp))
             }
-            IconButton(onClick = { vm.toggleExplorer() }, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Explorer schließen", modifier = Modifier.size(19.dp))
             }
         }
@@ -1087,7 +1102,7 @@ private fun SearchReplaceDialog(vm: StudioViewModel, onClose: () -> Unit) {
                     TextButton(onClick = { vm.replaceAll(query, replacement) }) { Text("Alle") }
                 }
                 Text(
-                    "Suchbegriffe werden ohne Beachtung der Groß-/Kleinschreibung nicht ersetzt.",
+                    "Groß- und Kleinschreibung wird beachtet.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
