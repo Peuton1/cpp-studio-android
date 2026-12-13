@@ -1,189 +1,99 @@
-# Abschlussbericht – C++ Studio 1.0.1
+# Prüfbericht – C++ Studio 1.0.2
 
 Stand: 13. Dezember 2026
 
-## 0. Ausgangslage (Phase 1)
+## A. Was auf dem Gerät gemeldet wurde
 
-Das Arbeitsverzeichnis war **leer**. Es gab kein Android-Projekt, keine Kotlin-
-oder C++-Dateien, keine Gradle-Konfiguration, keine APK und keinen Compiler.
-Die Bestandsaufnahme ergab daher: alles fehlt. Die App wurde vollständig neu
-gebaut; die folgende Liste beschreibt den erreichten Stand, nicht einen alten.
+Der Nutzer installierte 1.0.0 auf einem Samsung-Tablet. Jede Kompilierung und der
+Selbsttest endeten mit Exit 1:
 
-Untersucht und festgelegt wurden:
+```
+CANNOT LINK EXECUTABLE ".../lib/arm64/libllvmtools.so":
+library "libclang-cpp.so" not found: needed by main executable
+```
 
-| Bereich | Befund | Entscheidung |
-|---|---|---|
-| Compiler | NDK hat keinen Android-Host-Compiler | arm64-clang 18.1.8 + lld bündeln |
-| Ausführen | Android 10+ verbietet exec aus App-Daten | `targetSdk 28` (wie Termux) |
-| Compilerdateien | nur aus `nativeLibraryDir` ausführbar | `.so` in `jniLibs`, Header im Asset |
-| Speicher | kein Zugriff auf fremde Ordner nötig | privater Speicher + SAF |
+## B. Ursachenanalyse
 
-## A. Funktionen mit Status
+1. **1.0.0:** Der mitgelieferte clang liegt als `libllvmtools.so` mit
+   `DT_NEEDED libclang-cpp.so` und `libLLVM.so` im App-Bibliotheksordner. Android
+   ignoriert `LD_LIBRARY_PATH` für Apps und durchsucht den Ordner der Datei nicht.
+   Die Bibliotheken hatten keinen `DT_RUNPATH`. Der Prozess startete also nicht;
+   clang wurde nie ausgeführt.
+2. **1.0.1 (falsche Spur):** Ich hielt die Meldung für einen Linker-Fehler und
+   ergänzte `-L<nativeLibDir>` und `-Wl,--as-needed` im Link-Kommando. Das wirkt
+   erst, nachdem der Compiler startet, und konnte den Fehler nicht beheben. Die
+   Änderung bleibt als Absicherung, war aber nicht die Lösung.
+3. **1.0.2 (richtig):** `DT_RUNPATH=$ORIGIN` in `libllvmtools.so`, `libld-gnu-lld.so`,
+   `libclang-cpp.so`, `libLLVM.so` (patchelf, im Build-Skript). `$ORIGIN` ist seit
+   API 24 dokumentiert. Damit findet der Loader die Nachbarbibliotheken ohne
+   Umgebungsvariable. Gebaute Programme erhalten `-Wl,-rpath,<nativeLibraryDir>`
+   für `libc++_shared.so`.
+
+## C. Status der Funktionen
 
 | Funktion | Status | Nachweis |
 |---|---|---|
-| Gradle-Build (Debug) | FUNKTIONIERT | `BUILD SUCCESSFUL`, APK erzeugt |
-| Gradle-Build (Release, signiert) | FUNKTIONIERT | `apksigner verify` bestätigt Signatur |
-| Dateiverwaltung (anlegen, lesen, schreiben, umbenennen, löschen) | FUNKTIONIERT | 10 JVM-Tests |
-| Undo/Redo-Logik | FUNKTIONIERT | 6 JVM-Tests |
-| C++-Tokenizer für Syntaxfarben | FUNKTIONIERT | 8 JVM-Tests |
-| clang-Kommandozeile und Linkersuche | FUNKTIONIERT | 6 JVM-Tests |
-| Testprogramme (Hello World bis C++23, Projekt, Fehlerfall, große Datei) | FUNKTIONIERT | 14 Hosttests mit g++ 13 |
-| Eingebetteter Compiler auf dem Gerät | TEILWEISE BELEGT | Fehler „libclang-cpp.so not found“ aus 1.0.0 behoben; Neubau ungetestet |
-| Programmausführung mit stdin/stdout/stderr | UNGETESTET | Code vorhanden, Gerät fehlt |
-| Editor-Darstellung, Zeilennummern, Tabs | UNGETESTET | Code vorhanden, Gerät fehlt |
-| Import/Export über SAF | UNGETESTET | Code vorhanden, Gerät fehlt |
-| Konsole, Abbrechen, Statuszeile | UNGETESTET | Code vorhanden, Gerät fehlt |
-| Rotation, Tablet-Layout, Tastatur, S Pen | UNGETESTET | Code vorhanden, Gerät fehlt |
-| Download der APK von der Download-Seite | FUNKTIONIERT | 94.924.250 Bytes, SHA-256 gleich |
+| Build (Debug/Release, signiert) | FUNKTIONIERT | `BUILD SUCCESSFUL`, `apksigner verify` |
+| Dateiverwaltung | FUNKTIONIERT | 10 JVM-Tests |
+| Undo/Redo | FUNKTIONIERT | 6 JVM-Tests |
+| C++-Tokenizer | FUNKTIONIERT | 8 JVM-Tests |
+| Kommandozeile, Linkersuche, rpath | FUNKTIONIERT | 6 JVM-Tests |
+| Testprogramme (Host, g++ 13) | FUNKTIONIERT | 14/14 |
+| Laufzeitpfad in der APK | GEPRÜFT | `readelf -d` auf die `.so` aus der APK: `RUNPATH [$ORIGIN]` |
+| Download der APK | GEPRÜFT | 94.932.886 Bytes, SHA-256 gleich, Signatur gültig |
+| Compiler auf dem Gerät | OFFEN | Fix eingebaut, noch nicht auf Hardware bestätigt |
+| Programmstart, stdin/stdout, Abbruch | OFFEN | Code vorhanden, Gerät fehlt |
+| Editor, SAF, Rotation, Tastatur, S Pen | OFFEN | Code vorhanden, Gerät fehlt |
 
-„UNGETESTET“ heißt: implementiert und kompiliert, aber nicht auf Android
-ausgeführt. Das wird hier nicht als fertig bezeichnet.
+„OFFEN“ heißt: nicht auf Android ausgeführt. Ich bezeichne das nicht als fertig.
 
-## B. Neu implementiert
+## D. Fehler, die behoben wurden
 
-- Projekt von Grund auf: Gradle 8.7, AGP 8.6.1, Kotlin 1.9.25, Compose Material 3.
-- Editor: `BasicTextField` mit eigener Zeilennummern-Leiste (gleiche Metriken,
-  gemeinsames Scrollen), Syntaxfarben über `VisualTransformation`,
-  Undo/Redo mit Zusammenfassung von Tippschritten, Suchen/Ersetzen.
-- Dateiexplorer als Baum mit Kontextmenü, Anlegen, Umbenennen, Löschen.
-- Projekte: Ordner mit `main.cpp`, Kompilieren aller `.cpp`/`.c` im Ordner.
-- Compiler-Anbindung: Multicall-Treiber `libllvmtools.so clang --driver-mode=g++`,
-  `-resource-dir`, `--sysroot`, `--ld-path=libld-gnu-lld.so`, `-std=c++17/20/23`,
-  Ziel `aarch64-linux-android26`, `-lc++_shared`.
-- Programmausführung: eigener Prozess, Streaming-Ausgabe, Eingabe, Abbrechen,
-  Exit-Code, `LD_LIBRARY_PATH` für libc++.
-- Konsole mit Scrollback, Teilzeilen (Prompts ohne Zeilenumbruch), Eingabefeld.
-- Toolchain-Installer: entpackt `assets/toolchain.zip` mit Zip-Slip-Schutz.
-- Selbsttest „Compiler prüfen“: kompiliert und startet ein echtes Programm.
-- Startprüfung: `clang --version` wird ausgeführt und die echte Version angezeigt.
-- Einstellungen: C++-Standard, Schriftgröße, Hell/Dunkel/System, Projektbuild.
-- Tastaturkürzel und Layout für Quer- und Hochformat.
-- Download-Seite mit direkter APK (byte-gleich geprüft).
+| Fehler | Änderung |
+|---|---|
+| `libclang-cpp.so` nicht gefunden (1.0.0) | `DT_RUNPATH=$ORIGIN` in den vier Compiler-Bibliotheken |
+| gebautes Programm hätte `libc++_shared.so` nicht gefunden | `-Wl,-rpath,<nativeLibraryDir>` im Link-Kommando |
+| Diagnose fehlte | Bei Startfehler druckt die App Ordner, Dateiliste und Suchpfade |
+| Statusleiste unter der Gestenleiste | `navigationBarsPadding()` |
+| Konsole unter der Tastatur | `imePadding()` |
+| Explorer verdeckte im Hochformat den Editor | Overlay startet geschlossen |
+| Ordner umbenennen brach ab | Tabs werden gespeichert, geschlossen, neu geöffnet |
+| Abbruch galt als Fehler | eigener Abbruch-Status |
+| Binärdateien als Text geöffnet | NUL-Byte-Prüfung |
+| Compilerprüfung erst beim ersten Build | `clang --version` beim Start |
+| Fokusverlust nach Rotation | Fokus nur ohne offene Datei |
+| `F10` startete Programm eines anderen Projekts | Ordnervergleich |
+| Projektbuild kompilierte alte Tabs | alle offenen Dateien des Ordners speichern |
+| Löschen verwarf Änderungen | vorher speichern |
+| Selbsttest nicht abbrechbar | eigener Prozess-Handle |
 
-## C. Behobene Fehler
-
-### Während der Entwicklung
-
-| Fehler | Ursache | Änderung | Retest |
-|---|---|---|---|
-| Build nicht möglich | kein JDK/SDK/Gradle in der Umgebung | JDK 17, SDK 35, Gradle 8.7 installiert | Build läuft |
-| `toHandle` nicht auflösbar | Android-`Process` hat kein `ProcessHandle` | Nachfahren-Beendigung entfernt, `destroy`/`destroyForcibly` | kompiliert |
-| `focusable` nicht auflösbar | falscher Import (`ui.focus`) | Import `foundation.focusable` | kompiliert |
-| JVM-Signaturkonflikt | Eigenschaft `standard` erzeugt `setStandard` | Methoden in `selectStandard`, `updateFontSize`, `selectTheme` umbenannt | kompiliert |
-| Release-Build brach ab | Gradle-Daemon ohne Speicher (3-GB-Umgebung) | Heap 1536 MB, paralleles Bauen aus | Release baut |
-| Hosttest „große Datei“ rot | falsche erwartete Summe (1126500 statt 1127250) | Erwartung korrigiert | 14/14 grün |
-
-### Nach der Prüfung (Audit)
-
-| Fehler | Auswirkung | Änderung | Retest |
-|---|---|---|---|
-| Statusleiste lag unter der Gestenleiste | letzte Zeile schlecht lesbar | `navigationBarsPadding()` an der Statusleiste | Build + Tests grün |
-| Konsole wurde vom Bildschirm-Keyboard verdeckt | Eingabe bei `cin`-Programmen unbrauchbar | `imePadding()` am Scaffold | Build + Tests grün |
-| Explorer im Hochformat verdeckte beim Start den Editor | falscher erster Eindruck | eigener Overlay-Zustand, startet geschlossen | Build + Tests grün |
-| Ordner umbenennen zeigte einen Fehler | offene Tabs behielten alte Pfade | Tabs speichern/schließen, Pfade neu aufbauen, wieder öffnen | Build + Tests grün |
-| Abbruch wurde als „fehlgeschlagen“ gemeldet | irreführende Meldung | eigener Abbruch-Status | Build + Tests grün |
-| Binärdateien wurden als Text geöffnet | Datenverlust möglich | NUL-Byte-Prüfung vor dem Öffnen | Build + Tests grün |
-| Compiler wurde erst beim ersten Build geprüft | Fehler zeigte sich spät | `clang --version` beim Start, echte Version in der Konsole | Build + Tests grün |
-| Rotation nahm der Editor die Tastatur weg | Tippen ging nach Drehen verloren | Fokus nur, wenn keine Datei offen ist | Build + Tests grün |
-| `F10` startete das Programm eines anderen Projekts | falsches Binary lief still | Start nur, wenn der Ordner zum aktiven Tab passt | Build + Tests grün |
-| Projektbuild kompilierte alte Inhalte anderer Tabs | veralteter Code im Binary | vor dem Build alle offenen Dateien des Ordners speichern | Build + Tests grün |
-| Löschen verwarf ungespeicherte Änderungen | Datenverlust ohne Hinweis | offene Dateien im Löschbereich vorher speichern | Build + Tests grün |
-| Selbsttest ließ sich nicht abbrechen | Stop-Knopf wirkungslos | eigener Prozess-Handle, Abbruch meldet „abgebrochen“ | Build + Tests grün |
-| **Linker fand `libclang-cpp.so` nicht (1.0.0)** | **jede Kompilierung auf dem Gerät endete mit Exit 1** | **`-L` für das App-Verzeichnis, `-Wl,--as-needed`** | **30 Tests + Build grün; Gerät offen** |
-
-## D. Offene Punkte und Einschränkungen
-
-1. **Keine Gerätetests.** Die Bauumgebung hat kein Android-Gerät und keinen
-   Emulator (x86_64-Server ohne KVM). Kompilieren und Ausführen auf dem Tablet
-   sind deshalb nicht belegt. Der Selbsttest im Menü schließt diese Lücke auf
-   dem Gerät in wenigen Sekunden.
-2. **Nur arm64-v8a.** Kein x86-Emulator-APK, keine 32-Bit-Geräte.
-3. **Kein Debugger, kein CMake/Make.** Bewusst außerhalb des Umfangs.
-4. **Toolchain nicht im Repository.** Rund 150 MB; GitHub lehnt Dateien über
-   100 MB ab. `tools/fetch-toolchain.sh` reproduziert sie.
-5. **Kein Asset auf der GitHub-Release-Seite.** Die GitHub-Anbindung nimmt die
-   95-MB-Datei nicht an (Upload nur über den Dateispeicher des Chats, Grenze
-   25 MB). Die APK liegt deshalb auf der Download-Seite und im Chat; die
-   Release-Seite und die Dokumentation verlinken dorthin.
-6. **Erster Start dauert.** Der Compiler wird einmalig entpackt (ca. 50 MB).
-7. **`targetSdk 28`** ist für Sideloading gedacht, nicht für Google Play.
-8. **Kein Autosave.** Ungespeicherte Änderungen gehen verloren, wenn Android den
-   App-Prozess beendet. Gespeicherte Dateien bleiben erhalten; offene Tabs werden
-   beim nächsten Start wiederhergestellt.
-9. **Import öffnet jede Textdatei**, auch mit fremder Endung. Binärdateien werden
-   abgelehnt.
-
-## E. Testergebnisse
-
-Automatisch ausgeführt in dieser Umgebung:
-
-| Test | Ergebnis | Bemerkung |
-|---|---|---|
-| JVM-Unit-Tests (30) | PASS | Dateien, Undo, Tokenizer, Kommandobau, Linkersuche |
-| Hello World (Host, g++ 17) | PASS | Ausgabe `Hello World!` |
-| Variablen und Datentypen | PASS | `42 3.5 A true C++` |
-| Berechnungen | PASS | `10 4 21 2 2.33333` |
-| Bedingungen | PASS | `gerade vier` |
-| Schleifen | PASS | `1 2 3 / 3 2 1 / 1` |
-| Funktionen | PASS | `25 25` |
-| Arrays und Vektoren | PASS | `6 10 5` |
-| Eingabe (cin/cout) | PASS | Eingabe 33 → `Du bist 33 Jahre alt.` |
-| Mehrere Quelldateien | PASS | `main.cpp` + `funktionen.cpp` → `42` |
-| Compilerfehler wird erkannt | PASS | fehlendes `;` → Fehler, kein Programm |
-| C++17 | PASS | `C++17 17 3` |
-| C++20 | PASS | `C++20 10 1` |
-| C++23 | PASS | `C++23 1` |
-| Große Datei (1500 Funktionen) | PASS | übersetzt und läuft |
-| APK-Signatur und Manifest | PASS | `com.cppstudio` 1.0.1, arm64, `extractNativeLibs=true` |
-| Download von der Download-Seite | PASS | 94.924.250 Bytes, SHA-256 gleich, Signatur gültig |
-| Klon des Repositories baut | PASS | frischer Klon, 30 Tests, Debug-APK |
-| Gerätetests (Tests 1–17 auf dem Tablet) | NICHT AUSGEFÜHRT | kein Gerät verfügbar |
-| Offlinebetrieb auf dem Gerät | NICHT AUSGEFÜHRT | App hat keine Internet-Berechtigung |
-| Neustart / Dateien bleiben erhalten | NICHT AUSGEFÜHRT | privater Speicher, Code vorhanden |
-| Programmabbruch | NICHT AUSGEFÜHRT | Code vorhanden |
-
-Die Hosttests prüfen die Testprogramme, **nicht** die Android-Toolchain.
-
-## F. Build-Ergebnis
+## E. Messwerte
 
 | Punkt | Wert |
 |---|---|
-| Version | 1.0.1 (versionCode 2) |
+| Version | 1.0.2 (versionCode 3) |
 | Architektur | arm64-v8a |
-| minSdk / targetSdk / compileSdk | 26 / 28 / 35 |
-| Build-Varianten | debug und release (signiert) |
-| Debug-APK | 104 MB |
-| Release-APK | 94.924.250 Bytes (ca. 90,5 MiB), signiert |
-| SHA-256 der APK | `3fa42a72e15d14a8485d42f3721075eddb4f7678d91510518cb52a9a4533e081` |
-| Download | <https://cppstudio-download-ebqwaa-preview.freebuff.site> (byte-gleich geprüft) |
-| Zertifikat SHA-256 | `857b552d5c588fb144b921fda401ad31398fe096541825b378956b0f92c7cbe7` |
-| Build-Erfolg | ja, `BUILD SUCCESSFUL` |
-| Dateiname | `cpp-studio-1.0.1-arm64.apk` |
-| Enthalten | 5 Compiler-Binärdateien, Sysroot-Asset, alle Ressourcen |
+| min / target / compile | 26 / 28 / 35 |
+| Release-APK | 94.932.886 Bytes, signiert |
+| SHA-256 | `ce2f0cb17ee683df2e0631a17c7a5d9472bd75d2e83edaf13da60ad419582eb5` |
+| Zertifikat | `857b552d5c588fb144b921fda401ad31398fe096541825b378956b0f92c7cbe7` |
+| JVM-Tests | 30/30 |
+| Hosttests | 14/14 |
+| Klon baut | ja, `BUILD SUCCESSFUL` |
 
-## G. Abschlussstatus
+## F. Was der Nutzer prüfen soll
 
-**EINGESCHRÄNKT FERTIG** – alle Kernfunktionen sind implementiert, der Build
-ist erfolgreich, die prüfbaren Teile sind getestet und die APK ist herunterladbar.
-Der Link-Fehler aus 1.0.0 ist behoben, aber noch nicht auf einem Gerät bestätigt.
+1. 1.0.2 installieren, App öffnen.
+2. Warten auf „Compiler bereit“ oder die Diagnose-Zeilen mitschicken.
+3. **⋮** → **Compiler prüfen**. Erwartet: `Hello World!` und „Selbsttest bestanden“.
 
-## Testanleitung für das Tablet
+Bleibt der Fehler, sind die Diagnose-Zeilen aus der Konsole die Grundlage für
+den nächsten Schritt. Sie zeigen Ordnerinhalt, Größen und Suchpfade.
 
-1. APK 1.0.1 installieren, App starten. Warten, bis in der Konsole
-   „Compiler bereit: …“ steht (erster Start).
-2. Menü → **Compiler prüfen**. Erwartet: Kompilierausgabe und
-   `Hello World!`, danach „Selbsttest bestanden“.
-3. `main.cpp` öffnen, ändern, `Strg+S`, `F11`.
-4. Test 8: Eingabeprogramm aus `tests/cpp/08_eingabe.cpp` einfügen, `F11`,
-   in das Eingabefeld `33` tippen, Senden. Erwartet:
-   `Du bist 33 Jahre alt.`
-5. Test 9: Projekt `MeinProjekt` um `funktionen.cpp` und `funktionen.h`
-   erweitern (Inhalt aus `tests/cpp/09_projekt/`), `F11`. Erwartet: `42`.
-6. Test 10: Semikolon löschen, `F9`. Erwartet: Fehlermeldung, kein Start.
-7. Test 11–13: Einstellungen → C++17/20/23, jeweils Testprogramm starten.
-8. Test 14: Flugmodus einschalten, App neu starten, kompilieren, ausführen.
-9. Test 15: Gerät neu starten, App öffnen: Dateien und offene Tabs sind da.
-10. Test 16: große Datei öffnen (z. B. 1500 Zeilen), scrollen, tippen.
-11. Test 17: Endlosschleife starten, „Abbrechen“ drücken, App weiter bedienen.
-12. Rotation, Tastatur, S Pen und Import/Export prüfen.
+## G. Grenzen
+
+- Keine Gerätetests in der Bauumgebung (x86_64, kein KVM, kein Emulator).
+- Nur arm64-v8a. Kein Debugger, kein CMake/Make.
+- Kein Asset auf GitHub-Releases (Upload-Grenze 25 MB); Download über die Seite.
+- `targetSdk 28` ist für Sideloading gedacht.
+- Kein Autosave.

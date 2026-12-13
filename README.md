@@ -9,120 +9,83 @@ Die App bringt dafür clang 18.1.8 und lld mit.
 
 ## Installieren
 
-Die vollständige Anleitung mit Fehlerbehebung steht in [INSTALL.md](INSTALL.md).
-Direkt zur Datei: <https://cppstudio-download-ebqwaa-preview.freebuff.site/cpp-studio-1.0.1-arm64.apk>
+1. APK von <https://cppstudio-download-ebqwaa-preview.freebuff.site> laden
+   (`cpp-studio-1.0.2-arm64.apk`, 94.932.886 Bytes,
+   SHA-256 `ce2f0cb17ee683df2e0631a17c7a5d9472bd75d2e83edaf13da60ad419582eb5`).
+2. Installieren (arm64, Android 8.0 oder neuer), unbekannte Quelle erlauben.
+3. Beim ersten Start entpackt die App den Compiler (ca. 50 MB, einmalig).
+4. Menü ⋮ → **Compiler prüfen** startet einen echten Testlauf:
+   Quellcode → clang → Linker → Programmstart → Ausgabe.
 
-1. `cpp-studio-1.0.1-arm64.apk` auf das Tablet kopieren und installieren
-   (Android 8.0 oder neuer, arm64-Gerät, z. B. Samsung Galaxy Tab S10 FE).
-   Die Datei liegt im Projektordner unter `dist/` und auf der Download-Seite
-   <https://cppstudio-download-ebqwaa-preview.freebuff.site>; Größe 94.924.250 Bytes,
-   SHA-256 `3fa42a72e15d14a8485d42f3721075eddb4f7678d91510518cb52a9a4533e081`.
-2. Beim ersten Start entpackt die App einmalig den Compiler (ca. 50 MB,
-   wenige Sekunden). Danach funktioniert alles offline.
-3. Menü → **Compiler prüfen** startet einen echten Testlauf:
-   Quellcode → clang → ausführbare Datei → Programmstart → Ausgabe.
+Schritt für Schritt mit Fehlerbehebung: [INSTALL.md](INSTALL.md).
 
 ## Funktionen
 
-- **Editor**: Syntaxfarben für C++ (Schlüsselwörter, Typen, Strings, Zahlen,
-  Kommentare, Präprozessorzeilen), Zeilennummern, Tabs für mehrere Dateien,
-  Suchen und Ersetzen, Rückgängig/Wiederholen, einstellbare Schriftgröße.
+- **Editor**: Syntaxfarben für C++, Zeilennummern, Tabs, Suchen/Ersetzen,
+  Rückgängig/Wiederholen, einstellbare Schriftgröße.
 - **Dateien**: Projekte und Ordner anlegen, Dateien erstellen, öffnen, speichern,
-  umbenennen, löschen. Alles liegt im privaten App-Speicher und bleibt nach einem
-  Neustart erhalten. Import und Export über das Android-Dateiauswahlsystem (SAF).
-- **Kompilieren**: eingebettetes clang 18.1.8 gegen NDK-Sysroot (API 26, arm64),
-  C++17, C++20 oder C++23. Einzelne Datei oder alle `.cpp`/`.c` eines Projekts,
-  mit gemeinsamem Linken.
+  umbenennen, löschen. Privater App-Speicher, bleibt nach Neustart erhalten.
+  Import/Export über SAF.
+- **Kompilieren**: clang 18.1.8 gegen NDK-Sysroot (API 26, arm64), C++17/20/23,
+  einzelne Datei oder alle `.cpp`/`.c` eines Projekts.
 - **Ausführen**: eigener Prozess, stdout/stderr/stdin, interaktive Programme,
-  Abbrechen, Exit-Code. Ein laufendes Programm blockiert die App nicht.
-- **Konsole**: Compilerausgabe, Fehler, Warnungen, Programmausgabe, Eingabefeld,
-  Leeren, Abbrechen, Statuszeile.
-- **Oberfläche**: Material 3, Hell/Dunkel, Querformat mit Dateiexplorer links,
-  Editor in der Mitte und Konsole unten; Hochformat mit einklappbarem Explorer
-  und einklappbarer Konsole.
-- **Eingabe**: physische Tastatur und S Pen. Kürzel: `Strg+S` speichern,
-  `Strg+O` öffnen, `Strg+N` neue Datei, `Strg+F` suchen, `Strg+Z` rückgängig,
-  `Strg+Y` wiederholen, `F9` kompilieren, `F10` ausführen, `F11` kompilieren und
-  ausführen.
+  Abbrechen, Exit-Code.
+- **Konsole**: Compilerausgabe, Fehler, Programmausgabe, Eingabefeld, Status.
+- **Oberfläche**: Material 3, Hell/Dunkel, Querformat mit Explorer links und
+  Konsole unten, Hochformat mit einklappbaren Bereichen.
+- **Eingabe**: physische Tastatur und S Pen. `Strg+S` speichern, `Strg+O` öffnen,
+  `Strg+N` neue Datei, `Strg+F` suchen, `Strg+Z`/`Strg+Y` rückgängig/wiederholen,
+  `F9` kompilieren, `F10` ausführen, `F11` kompilieren und ausführen.
+
+## Warum die Bibliotheken einen Laufzeitpfad tragen
+
+Android ignoriert `LD_LIBRARY_PATH` für Apps und durchsucht nicht den Ordner
+einer ausführbaren Datei. Der mitgelieferte clang braucht aber `libclang-cpp.so`
+und `libLLVM.so` aus demselben Ordner. Ohne Laufzeitpfad stoppt der Loader mit
+
+```
+CANNOT LINK EXECUTABLE ".../libllvmtools.so": library "libclang-cpp.so" not found
+```
+
+Deshalb setzt `tools/fetch-toolchain.sh` mit `patchelf` den Pfad `$ORIGIN` in die
+Bibliotheken (unterstützt seit Android 7.0 / API 24). Gebaute Programme bekommen
+`-Wl,-rpath,<nativeLibraryDir>`, damit sie `libc++_shared.so` finden.
 
 ## Bauen
 
-Voraussetzungen: JDK 17, Android SDK (Platform 35, Build-Tools 35.0.0).
-`local.properties` muss `sdk.dir` enthalten.
+Voraussetzungen: JDK 17, Android SDK (Platform 35, Build-Tools 35.0.0),
+`local.properties` mit `sdk.dir`.
 
 ```bash
-bash tools/fetch-toolchain.sh   # holt den arm64-Compiler (einmalig, ca. 47 MB)
-bash tools/bootstrap.sh         # erzeugt gradle/wrapper/gradle-wrapper.jar
-./gradlew assembleDebug         # APK: app/build/outputs/apk/debug/
+bash tools/fetch-toolchain.sh   # Compiler holen und Laufzeitpfad setzen
+bash tools/bootstrap.sh         # Gradle-Wrapper erzeugen
+./gradlew assembleDebug         # app/build/outputs/apk/debug/
 ./gradlew testDebugUnitTest     # 30 JVM-Tests
 bash tools/run-host-tests.sh    # 14 C++-Testprogramme auf dem Rechner
 ```
 
-Release mit eigenem Schlüssel signieren:
-
-```bash
-keytool -genkeypair -keystore .local/cppstudio.jks -alias cppstudio \
-  -keyalg RSA -keysize 2048 -validity 10000
-```
-
-Danach in `local.properties` ergänzen:
-
-```properties
-CPPSTUDIO_STORE_FILE=.local/cppstudio.jks
-CPPSTUDIO_STORE_PASSWORD=...
-CPPSTUDIO_KEY_ALIAS=cppstudio
-CPPSTUDIO_KEY_PASSWORD=...
-```
-
-`./gradlew assembleRelease` erzeugt dann eine signierte APK.
+Signierten Release bauen: Schlüssel erzeugen und in `local.properties`
+eintragen (`CPPSTUDIO_STORE_FILE`, `_STORE_PASSWORD`, `_KEY_ALIAS`,
+`_KEY_PASSWORD`), dann `./gradlew assembleRelease`.
 
 ## Warum targetSdk 28?
 
-Seit Android 10 dürfen Apps mit `targetSdk >= 29` keine Dateien mehr aus ihrem
-Datenverzeichnis ausführen. Eine IDE muss aber genau das tun. Die App setzt
-deshalb `targetSdk 28` (wie Termux) und erklärt keine Berechtigungen. Alle
-Dateien liegen im privaten App-Speicher; externe Dateien laufen über SAF.
+Seit Android 10 dürfen Apps mit `targetSdk >= 29` keine Dateien aus ihrem
+Datenverzeichnis ausführen. Eine IDE muss genau das tun. Die App setzt deshalb
+`targetSdk 28` (wie Termux) und erklärt keine Berechtigungen.
 
 ## Warum liegt der Compiler nicht im Git?
 
-Er belegt rund 150 MB (5 ausführbare Bibliotheken plus Header/Sysroot im Asset).
-GitHub lehnt Dateien über 100 MB ab. `tools/fetch-toolchain.sh` lädt dieselbe
-Version reproduzierbar herunter und legt sie an die richtige Stelle. Herkunft
-und Lizenzen stehen in [NOTICE-toolchain.md](NOTICE-toolchain.md).
-
-## Aufbau
-
-```
-app/src/main/java/com/cppstudio/
-  MainActivity.kt              Einstiegspunkt
-  data/Workspace.kt            Dateien, Ordner, Import
-  data/SettingsStore.kt        Einstellungen
-  editor/SyntaxHighlighter.kt  C++-Tokenizer
-  editor/HighlightTransformation.kt  Farben im Textfeld
-  editor/UndoManager.kt        Rückgängig/Wiederholen
-  runner/ProgramRunner.kt      Prozess mit stdin/stdout/stderr
-  toolchain/CommandBuilder.kt  clang-Kommandozeile (testbar)
-  toolchain/ToolchainInstaller.kt  Entpacken des Assets
-  ui/StudioApp.kt              Oberfläche
-  ui/StudioViewModel.kt        Zustand, Kompilieren, Ausführen
-  ui/Theme.kt                  Material 3, Editorfarben
-app/src/test/java/...          30 JVM-Tests
-app/src/main/jniLibs/          Compiler-Binärdateien (nicht im Git)
-app/src/main/assets/toolchain.zip  Header und Sysroot (nicht im Git)
-tests/cpp/                     C++-Testprogramme
-tools/                         Hilfsskripte
-docs/BERICHT.md                Prüfbericht, Messwerte, offene Punkte
-```
+Rund 150 MB, GitHub lehnt Dateien über 100 MB ab. `tools/fetch-toolchain.sh`
+holt dieselbe Version reproduzierbar. Herkunft und Lizenzen:
+[NOTICE-toolchain.md](NOTICE-toolchain.md).
 
 ## Grenzen
 
-- Nur `arm64-v8a` (alle aktuellen Tablets).
-- Keine Build-Dateien (CMake/Make werden nicht ausgeführt), dafür
-  Einzeldatei- und Projektordner-Build.
-- Kein Debugger.
-- Gerätetests stehen noch aus; die Bauumgebung hatte kein Android-Gerät und
-  keinen Emulator. Details und eine Testanleitung: [docs/BERICHT.md](docs/BERICHT.md).
+- Nur `arm64-v8a`.
+- Kein Debugger, kein CMake/Make.
+- Gerätetests sind nicht abgeschlossen; Details in [docs/BERICHT.md](docs/BERICHT.md).
 
 ## Lizenz
 
-App-Code: MIT (siehe `LICENSE`). Compiler: siehe `NOTICE-toolchain.md`.
+App-Code: MIT (`LICENSE`). Compiler: siehe `NOTICE-toolchain.md`.
