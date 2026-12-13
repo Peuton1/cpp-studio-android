@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">C++ Studio</string>
+    <string name="toolbar_new">Neue Datei</string>
+    <string name="toolbar_open">Öffnen</string>
+    <string name="toolbar_save">Speichern</string>
+    <string name="toolbar_compile">Kompilieren</string>
+    <string name="toolbar_run">Ausführen</string>
+    <string name="toolbar_build_run">Kompilieren und ausführen</string>
+    <string name="console_title">Konsole</string>
+    <string name="console_input">Eingabe für das Programm</string>
+    <string name="console_send">Senden</string>
+    <string name="console_clear">Konsole leeren</string>
+    <string name="console_stop">Abbrechen</string>
+    <string name="explorer_title">Dateien</string>
+    <string name="status_ready">Bereit</string>
+</resources>
