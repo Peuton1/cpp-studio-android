@@ -94,6 +94,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private var nextId = 1L
     private var compileCancelled = false
     private var compileProcess: Process? = null
+    private var selfTestProcess: Process? = null
+    private var selfTestCancelled = false
     private var runSession: ProgramRunner? = null
     private var lastRunWorkDir: File? = null
 
@@ -367,6 +369,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteFile(file: File) {
         val prefix = file.absolutePath + File.separator
+        // Keep edits of open files that are inside the deleted subtree; delete discards them.
+        tabs.filter {
+            it.isDirty && (it.file.absolutePath == file.absolutePath || it.file.absolutePath.startsWith(prefix))
+        }.forEach { saveTab(it) }
         tabs = tabs.filterNot { it.file.absolutePath == file.absolutePath || it.file.absolutePath.startsWith(prefix) }
         if (tabs.none { it.id == activeTabId }) activeTabId = tabs.firstOrNull()?.id
         val deleted = workspace.delete(file)
@@ -507,6 +513,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (!saveTab(tab)) return
 
         val projectDir = tab.file.parentFile ?: context.filesDir
+        if (projectBuild) {
+            // Save every open file of this folder, not only the active tab. Otherwise the
+            // project build would compile the old content of another open file.
+            tabs.filter { it.isDirty && it.file.parentFile?.absolutePath == projectDir.absolutePath }
+                .forEach { saveTab(it) }
+        }
         val sources = if (projectBuild) {
             workspace.sourceFiles(projectDir).map { it.absolutePath }
         } else {
@@ -603,7 +615,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
         val binary = lastBinary
         val tab = activeTab
-        if (binary == null || !binary.isFile || tab?.isDirty == true) {
+        val tabDir = tab?.file?.parentFile?.absolutePath
+        // Only start a program that was built from the folder of the active file.
+        if (binary == null || !binary.isFile || tab == null || tab.isDirty ||
+            tabDir == null || tabDir != lastRunWorkDir?.absolutePath
+        ) {
             compile(runAfter = true)
             return
         }
@@ -657,11 +673,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopProcess() {
         val hadWork = running || busy
-        if (busy) compileCancelled = true
+        if (busy) {
+            compileCancelled = true
+            if (selfTestProcess != null) selfTestCancelled = true
+        }
         runSession?.stop()
         runSession = null
         compileProcess?.destroyForcibly()
         compileProcess = null
+        selfTestProcess?.destroyForcibly()
+        selfTestProcess = null
         running = false
         busy = false
         statusText = if (hadWork) "Abgebrochen" else "Bereit"
@@ -719,8 +740,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         .also { it.environment()["LD_LIBRARY_PATH"] = paths.nativeLibDir }
                         .also { it.environment()["TMPDIR"] = context.cacheDir.absolutePath }
                         .start()
+                    selfTestProcess = compiler
                     val compilerOutput = compiler.inputStream.bufferedReader().use { it.readText() }
                     val compileExit = compiler.waitFor()
+                    selfTestProcess = null
                     console.append(compilerOutput, LineKind.OUTPUT)
                     if (compileExit != 0 || !binary.isFile) return@withContext false
 
@@ -730,6 +753,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         .redirectErrorStream(true)
                         .also { it.environment()["LD_LIBRARY_PATH"] = paths.runtimeLibraryPath }
                         .start()
+                    selfTestProcess = program
                     val watchdog = Thread {
                         try {
                             Thread.sleep(15_000)
@@ -742,6 +766,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     watchdog.start()
                     val output = program.inputStream.bufferedReader().use { it.readText() }
                     val exit = program.waitFor()
+                    selfTestProcess = null
                     console.append(output, LineKind.OUTPUT)
                     exit == 0 && output.contains("Hello World!")
                 } catch (e: Exception) {
@@ -750,6 +775,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             busy = false
+            selfTestProcess = null
+            if (selfTestCancelled) {
+                selfTestCancelled = false
+                console.line("Selbsttest abgebrochen.", LineKind.INFO)
+                statusText = "Abgebrochen"
+                return@launch
+            }
             if (ok) {
                 console.line("Selbsttest bestanden: Kompilieren und Ausführen funktionieren.", LineKind.SUCCESS)
                 statusText = "Selbsttest bestanden"
@@ -819,5 +851,6 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         super.onCleared()
         runSession?.stop()
         compileProcess?.destroyForcibly()
+        selfTestProcess?.destroyForcibly()
     }
 }
