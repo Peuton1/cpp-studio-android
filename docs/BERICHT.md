@@ -55,10 +55,13 @@ ausgeführt. Das wird hier nicht als fertig bezeichnet.
 - Konsole mit Scrollback, Teilzeilen (Prompts ohne Zeilenumbruch), Eingabefeld.
 - Toolchain-Installer: entpackt `assets/toolchain.zip` mit Zip-Slip-Schutz.
 - Selbsttest „Compiler prüfen“: kompiliert und startet ein echtes Programm.
+- Startprüfung: `clang --version` wird ausgeführt und die echte Version angezeigt.
 - Einstellungen: C++-Standard, Schriftgröße, Hell/Dunkel/System, Projektbuild.
 - Tastaturkürzel und Layout für Quer- und Hochformat.
 
-## C. Behobene Fehler (während der Entwicklung)
+## C. Behobene Fehler
+
+### Während der Entwicklung
 
 | Fehler | Ursache | Änderung | Retest |
 |---|---|---|---|
@@ -69,20 +72,39 @@ ausgeführt. Das wird hier nicht als fertig bezeichnet.
 | Release-Build brach ab | Gradle-Daemon ohne Speicher (3-GB-Umgebung) | Heap 1536 MB, paralleles Bauen aus | Release baut |
 | Hosttest „große Datei“ rot | falsche erwartete Summe (1126500 statt 1127250) | Erwartung korrigiert | 14/14 grün |
 
+### Nach der Prüfung (Audit)
+
+| Fehler | Auswirkung | Änderung | Retest |
+|---|---|---|---|
+| Statusleiste lag unter der Gestenleiste | letzte Zeile schlecht lesbar | `navigationBarsPadding()` an der Statusleiste | Build + Tests grün |
+| Konsole wurde vom Bildschirm-Keyboard verdeckt | Eingabe bei `cin`-Programmen unbrauchbar | `imePadding()` am Scaffold | Build + Tests grün |
+| Explorer im Hochformat verdeckte beim Start den Editor | falscher erster Eindruck | eigener Overlay-Zustand, startet geschlossen | Build + Tests grün |
+| Ordner umbenennen zeigte einen Fehler | offene Tabs behielten alte Pfade | Tabs speichern/schließen, Pfade neu aufbauen, wieder öffnen | Build + Tests grün |
+| Abbruch wurde als „fehlgeschlagen“ gemeldet | irreführende Meldung | eigener Abbruch-Status | Build + Tests grün |
+| Binärdateien wurden als Text geöffnet | Datenverlust möglich | NUL-Byte-Prüfung vor dem Öffnen | Build + Tests grün |
+| Compiler wurde erst beim ersten Build geprüft | Fehler zeigte sich spät | `clang --version` beim Start, echte Version in der Konsole | Build + Tests grün |
+| Rotation nahm der Editor die Tastatur weg | Tippen ging nach Drehen verloren | Fokus nur, wenn keine Datei offen ist | Build + Tests grün |
+
 ## D. Offene Punkte und Einschränkungen
 
 1. **Keine Gerätetests.** Die Bauumgebung hat kein Android-Gerät und keinen
    Emulator (x86_64-Server ohne KVM). Kompilieren und Ausführen auf dem Tablet
-   sind deshalb nicht belegt.
+   sind deshalb nicht belegt. Der Selbsttest im Menü schließt diese Lücke auf
+   dem Gerät in wenigen Sekunden.
 2. **Nur arm64-v8a.** Kein x86-Emulator-APK, keine 32-Bit-Geräte.
 3. **Kein Debugger, kein CMake/Make.** Bewusst außerhalb des Umfangs.
 4. **Toolchain nicht im Repository.** Rund 150 MB; GitHub lehnt Dateien über
    100 MB ab. `tools/fetch-toolchain.sh` reproduziert sie.
 5. **Release-APK nicht auf GitHub-Releases.** Die verfügbare GitHub-Anbindung
-   kann keine 95-MB-Binärdatei hochladen. Die APK liegt im Projektordner
-   (`dist/cpp-studio-1.0.0-arm64.apk`).
+   kann keine 95-MB-Binärdatei hochladen. Die APK wird im Chat übergeben und
+   entsteht mit den Build-Schritten aus dem README neu.
 6. **Erster Start dauert.** Der Compiler wird einmalig entpackt (ca. 50 MB).
 7. **`targetSdk 28`** ist für Sideloading gedacht, nicht für Google Play.
+8. **Kein Autosave.** Ungespeicherte Änderungen gehen verloren, wenn Android den
+   App-Prozess beendet. Gespeicherte Dateien bleiben erhalten; offene Tabs werden
+   beim nächsten Start wiederhergestellt.
+9. **Import öffnet jede Textdatei**, auch mit fremder Endung. Binärdateien werden
+   abgelehnt.
 
 ## E. Testergebnisse
 
@@ -106,6 +128,7 @@ Automatisch ausgeführt in dieser Umgebung:
 | C++23 | PASS | `C++23 1` |
 | Große Datei (1500 Funktionen) | PASS | übersetzt und läuft |
 | APK-Signatur und Manifest | PASS | `com.cppstudio`, arm64, `extractNativeLibs=true` |
+| Klon des Repositories baut | PASS | frischer Klon, 29 Tests, Debug-APK |
 | Gerätetests (Tests 1–17 auf dem Tablet) | NICHT AUSGEFÜHRT | kein Gerät verfügbar |
 | Offlinebetrieb auf dem Gerät | NICHT AUSGEFÜHRT | App hat keine Internet-Berechtigung |
 | Neustart / Dateien bleiben erhalten | NICHT AUSGEFÜHRT | privater Speicher, Code vorhanden |
@@ -122,9 +145,10 @@ Die Hosttests prüfen die Testprogramme, **nicht** die Android-Toolchain.
 | minSdk / targetSdk / compileSdk | 26 / 28 / 35 |
 | Build-Varianten | debug und release (signiert) |
 | Debug-APK | 104 MB |
-| Release-APK | 94,9 MB (signiert, SHA-256 des Zertifikats `857b552d…c7cbe7`) |
+| Release-APK | 94.923.574 Bytes (ca. 90,5 MiB), signiert |
+| Zertifikat SHA-256 | `857b552d5c588fb144b921fda401ad31398fe096541825b378956b0f92c7cbe7` |
 | Build-Erfolg | ja, `BUILD SUCCESSFUL` |
-| Speicherort | `dist/cpp-studio-1.0.0-arm64.apk` |
+| Dateiname | `cpp-studio-1.0.0-arm64.apk` |
 | Enthalten | 5 Compiler-Binärdateien, Sysroot-Asset, alle Ressourcen |
 
 ## G. Abschlussstatus
@@ -136,7 +160,7 @@ deshalb wird die App nicht als „fertig“ bezeichnet.
 ## Testanleitung für das Tablet
 
 1. APK installieren, App starten. Warten, bis in der Konsole
-   „clang 18.1.8 bereit“ steht (erster Start).
+   „Compiler bereit: …“ steht (erster Start).
 2. Menü → **Compiler prüfen**. Erwartet: Kompilierausgabe und
    `Hello World!`, danach „Selbsttest bestanden“.
 3. `main.cpp` öffnen, ändern, `Strg+S`, `F11`.
