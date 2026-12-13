@@ -1,0 +1,16 @@
+# Build output
+build/
+.gradle/
+app/build/
+local.properties
+dist/
+*.iml
+.idea/
+.kotlin/
+
+# Local only: signing keystore and setup scripts
+.local/
+
+# Prebuilt toolchain (fetched with tools/fetch-toolchain.sh, too large for git)
+app/src/main/jniLibs/
+app/src/main/assets/toolchain.zip
