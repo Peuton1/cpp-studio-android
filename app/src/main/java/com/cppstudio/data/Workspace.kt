@@ -75,7 +75,25 @@ class Workspace(val root: File) {
         if (file.length() > MAX_FILE_BYTES) {
             throw IOException("Die Datei ist zu groß (${file.length() / 1024 / 1024} MB).")
         }
+        if (looksBinary(file)) {
+            throw IOException("Das ist keine Textdatei: ${file.name}")
+        }
         return file.readText()
+    }
+
+    /** Refuses files with NUL bytes in the first block; opening them as text would destroy them. */
+    private fun looksBinary(file: File): Boolean {
+        return try {
+            file.inputStream().use { input ->
+                val buffer = ByteArray(4096)
+                val read = input.read(buffer)
+                if (read <= 0) return false
+                for (i in 0 until read) if (buffer[i] == 0.toByte()) return true
+                false
+            }
+        } catch (e: IOException) {
+            false
+        }
     }
 
     fun write(file: File, text: String) {

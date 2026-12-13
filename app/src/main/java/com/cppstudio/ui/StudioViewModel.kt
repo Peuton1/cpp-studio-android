@@ -18,7 +18,6 @@ import com.cppstudio.runner.RunCallbacks
 import com.cppstudio.toolchain.CommandBuilder
 import com.cppstudio.toolchain.CompileOptions
 import com.cppstudio.toolchain.ToolchainInstaller
-import com.cppstudio.toolchain.ToolchainPaths
 import com.cppstudio.ui.model.ConsoleModel
 import com.cppstudio.ui.model.EditorTab
 import com.cppstudio.ui.model.LineKind
@@ -93,6 +92,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val activeTab: EditorTab? get() = tabs.firstOrNull { it.id == activeTabId }
 
     private var nextId = 1L
+    private var compileCancelled = false
     private var compileProcess: Process? = null
     private var runSession: ProgramRunner? = null
     private var lastRunWorkDir: File? = null
@@ -116,7 +116,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 console.line("Compiler wird eingerichtet ...", LineKind.INFO)
                 installToolchain()
             } else {
-                console.line("clang ${ToolchainPaths.TOOLCHAIN_VERSION} bereit · C++$standard", LineKind.SUCCESS)
+                reportCompilerReady()
             }
             restoreSession()
         }
@@ -130,7 +130,45 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             toolchainReady = ready
             installingToolchain = false
             statusText = if (ready) "Compiler bereit" else "Compiler unvollständig"
-            if (!ready) console.line("Der Compiler konnte nicht eingerichtet werden.", LineKind.ERROR)
+            if (ready) {
+                reportCompilerReady()
+            } else {
+                console.line("Der Compiler konnte nicht eingerichtet werden.", LineKind.ERROR)
+            }
+        }
+    }
+
+    /**
+     * Asks the bundled clang for its version. This proves that the multicall driver
+     * dispatches and that the shared libraries are found before the first real build.
+     */
+    private suspend fun probeCompiler(): String? = withContext(Dispatchers.IO) {
+        try {
+            val paths = toolchain.paths()
+            val builder = ProcessBuilder(listOf(paths.clang, "clang", "--version"))
+            builder.redirectErrorStream(true)
+            builder.environment()["LD_LIBRARY_PATH"] = paths.nativeLibDir
+            builder.environment()["TMPDIR"] = context.cacheDir.absolutePath
+            val process = builder.start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            val exit = process.waitFor()
+            if (exit != 0) return@withContext null
+            output.lineSequence().firstOrNull { it.contains("clang version") }
+                ?: output.lineSequence().firstOrNull()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private suspend fun reportCompilerReady() {
+        val version = probeCompiler()
+        if (version != null) {
+            console.line("Compiler bereit: $version", LineKind.SUCCESS)
+        } else {
+            console.line(
+                "Der Compiler antwortet nicht. Bitte „Compiler prüfen“ im Menü starten.",
+                LineKind.ERROR
+            )
         }
     }
 
@@ -297,15 +335,31 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun renameFile(file: File, newName: String) {
         try {
-            val open = tabs.firstOrNull { it.file.absolutePath == file.absolutePath }
-            if (open != null) {
-                saveTab(open)
-                tabs = tabs.filterNot { it.id == open.id }
-                if (activeTabId == open.id) activeTabId = tabs.firstOrNull()?.id
+            // Save and close every open tab below the renamed path, then reopen the files
+            // under their new location. Works for single files and whole folders.
+            val prefix = file.absolutePath + File.separator
+            val affected = tabs.filter {
+                it.file.absolutePath == file.absolutePath || it.file.absolutePath.startsWith(prefix)
             }
+            affected.forEach { saveTab(it) }
+            if (affected.isNotEmpty()) {
+                val ids = affected.map { it.id }.toSet()
+                tabs = tabs.filterNot { it.id in ids }
+                if (activeTabId != null && ids.contains(activeTabId)) activeTabId = tabs.firstOrNull()?.id
+            }
+
             val renamed = workspace.rename(file, newName)
             treeVersion++
-            openFile(renamed)
+
+            val reopened = affected.mapNotNull { tab ->
+                val relative = tab.file.absolutePath.removePrefix(file.absolutePath)
+                File(renamed.absolutePath + relative).takeIf { it.isFile }
+            }
+            when {
+                reopened.isNotEmpty() -> reopened.forEach { openFile(it) }
+                renamed.isFile -> openFile(renamed)
+                else -> statusText = "Umbenannt: ${renamed.name}"
+            }
         } catch (e: Exception) {
             report(e.message ?: "Umbenennen fehlgeschlagen")
         }
@@ -377,7 +431,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         var index = text.indexOf(query, start)
         if (index < 0) index = text.indexOf(query, 0)
         if (index < 0) {
-            statusText = "\u201e$query\u201c nicht gefunden"
+            statusText = "„$query“ nicht gefunden"
             return false
         }
         tab.value = tab.value.copy(selection = TextRange(index, index + query.length))
@@ -408,7 +462,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (query.isEmpty()) return
         val text = tab.value.text
         if (!text.contains(query)) {
-            statusText = "\u201e$query\u201c nicht gefunden"
+            statusText = "„$query“ nicht gefunden"
             return
         }
         val count = countOccurrences(text, query)
@@ -486,6 +540,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         console.line("$ ${CommandBuilder.pretty(command)}", LineKind.COMMAND)
 
         busy = true
+        compileCancelled = false
         statusText = "Kompiliere ..."
 
         viewModelScope.launch {
@@ -521,8 +576,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             }
             compileProcess = null
             busy = false
+            val cancelled = compileCancelled
+            compileCancelled = false
 
-            if (exit == 0 && output.isFile) {
+            if (cancelled) {
+                console.line("--- Kompilierung abgebrochen ---", LineKind.INFO)
+                statusText = "Abgebrochen"
+            } else if (exit == 0 && output.isFile) {
                 output.setExecutable(true, false)
                 lastBinary = output
                 lastRunWorkDir = projectDir
@@ -597,6 +657,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopProcess() {
         val hadWork = running || busy
+        if (busy) compileCancelled = true
         runSession?.stop()
         runSession = null
         compileProcess?.destroyForcibly()
