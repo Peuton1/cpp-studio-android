@@ -1,4 +1,4 @@
-# Abschlussbericht – C++ Studio 1.0.0
+# Abschlussbericht – C++ Studio 1.0.1
 
 Stand: 13. Dezember 2026
 
@@ -27,15 +27,15 @@ Untersucht und festgelegt wurden:
 | Dateiverwaltung (anlegen, lesen, schreiben, umbenennen, löschen) | FUNKTIONIERT | 10 JVM-Tests |
 | Undo/Redo-Logik | FUNKTIONIERT | 6 JVM-Tests |
 | C++-Tokenizer für Syntaxfarben | FUNKTIONIERT | 8 JVM-Tests |
-| clang-Kommandozeile (Standard, Sysroot, lld, Quellen) | FUNKTIONIERT | 5 JVM-Tests |
+| clang-Kommandozeile und Linkersuche | FUNKTIONIERT | 6 JVM-Tests |
 | Testprogramme (Hello World bis C++23, Projekt, Fehlerfall, große Datei) | FUNKTIONIERT | 14 Hosttests mit g++ 13 |
-| Eingebetteter Compiler auf dem Gerät | UNGETESTET | kein Gerät/Emulator verfügbar |
+| Eingebetteter Compiler auf dem Gerät | TEILWEISE BELEGT | Fehler „libclang-cpp.so not found“ aus 1.0.0 behoben; Neubau ungetestet |
 | Programmausführung mit stdin/stdout/stderr | UNGETESTET | Code vorhanden, Gerät fehlt |
 | Editor-Darstellung, Zeilennummern, Tabs | UNGETESTET | Code vorhanden, Gerät fehlt |
 | Import/Export über SAF | UNGETESTET | Code vorhanden, Gerät fehlt |
 | Konsole, Abbrechen, Statuszeile | UNGETESTET | Code vorhanden, Gerät fehlt |
 | Rotation, Tablet-Layout, Tastatur, S Pen | UNGETESTET | Code vorhanden, Gerät fehlt |
-| Download der APK von der Download-Seite | FUNKTIONIERT | 94.923.206 Bytes, SHA-256 gleich |
+| Download der APK von der Download-Seite | FUNKTIONIERT | 94.924.250 Bytes, SHA-256 gleich |
 
 „UNGETESTET“ heißt: implementiert und kompiliert, aber nicht auf Android
 ausgeführt. Das wird hier nicht als fertig bezeichnet.
@@ -90,6 +90,7 @@ ausgeführt. Das wird hier nicht als fertig bezeichnet.
 | Projektbuild kompilierte alte Inhalte anderer Tabs | veralteter Code im Binary | vor dem Build alle offenen Dateien des Ordners speichern | Build + Tests grün |
 | Löschen verwarf ungespeicherte Änderungen | Datenverlust ohne Hinweis | offene Dateien im Löschbereich vorher speichern | Build + Tests grün |
 | Selbsttest ließ sich nicht abbrechen | Stop-Knopf wirkungslos | eigener Prozess-Handle, Abbruch meldet „abgebrochen“ | Build + Tests grün |
+| **Linker fand `libclang-cpp.so` nicht (1.0.0)** | **jede Kompilierung auf dem Gerät endete mit Exit 1** | **`-L` für das App-Verzeichnis, `-Wl,--as-needed`** | **30 Tests + Build grün; Gerät offen** |
 
 ## D. Offene Punkte und Einschränkungen
 
@@ -119,7 +120,7 @@ Automatisch ausgeführt in dieser Umgebung:
 
 | Test | Ergebnis | Bemerkung |
 |---|---|---|
-| JVM-Unit-Tests (29) | PASS | Dateien, Undo, Tokenizer, Kommandobau |
+| JVM-Unit-Tests (30) | PASS | Dateien, Undo, Tokenizer, Kommandobau, Linkersuche |
 | Hello World (Host, g++ 17) | PASS | Ausgabe `Hello World!` |
 | Variablen und Datentypen | PASS | `42 3.5 A true C++` |
 | Berechnungen | PASS | `10 4 21 2 2.33333` |
@@ -134,9 +135,9 @@ Automatisch ausgeführt in dieser Umgebung:
 | C++20 | PASS | `C++20 10 1` |
 | C++23 | PASS | `C++23 1` |
 | Große Datei (1500 Funktionen) | PASS | übersetzt und läuft |
-| APK-Signatur und Manifest | PASS | `com.cppstudio`, arm64, `extractNativeLibs=true` |
-| Download von der Download-Seite | PASS | 94.923.206 Bytes, SHA-256 gleich, Signatur gültig |
-| Klon des Repositories baut | PASS | frischer Klon, 29 Tests, Debug-APK |
+| APK-Signatur und Manifest | PASS | `com.cppstudio` 1.0.1, arm64, `extractNativeLibs=true` |
+| Download von der Download-Seite | PASS | 94.924.250 Bytes, SHA-256 gleich, Signatur gültig |
+| Klon des Repositories baut | PASS | frischer Klon, 30 Tests, Debug-APK |
 | Gerätetests (Tests 1–17 auf dem Tablet) | NICHT AUSGEFÜHRT | kein Gerät verfügbar |
 | Offlinebetrieb auf dem Gerät | NICHT AUSGEFÜHRT | App hat keine Internet-Berechtigung |
 | Neustart / Dateien bleiben erhalten | NICHT AUSGEFÜHRT | privater Speicher, Code vorhanden |
@@ -148,28 +149,28 @@ Die Hosttests prüfen die Testprogramme, **nicht** die Android-Toolchain.
 
 | Punkt | Wert |
 |---|---|
-| Version | 1.0.0 (versionCode 1) |
+| Version | 1.0.1 (versionCode 2) |
 | Architektur | arm64-v8a |
 | minSdk / targetSdk / compileSdk | 26 / 28 / 35 |
 | Build-Varianten | debug und release (signiert) |
 | Debug-APK | 104 MB |
-| Release-APK | 94.923.206 Bytes (ca. 90,5 MiB), signiert |
-| SHA-256 der APK | `b7de1e0aefdee981223653460bd5414780e73478b5387d3d44891eb53ec0c281` |
+| Release-APK | 94.924.250 Bytes (ca. 90,5 MiB), signiert |
+| SHA-256 der APK | `3fa42a72e15d14a8485d42f3721075eddb4f7678d91510518cb52a9a4533e081` |
 | Download | <https://cppstudio-download-ebqwaa-preview.freebuff.site> (byte-gleich geprüft) |
 | Zertifikat SHA-256 | `857b552d5c588fb144b921fda401ad31398fe096541825b378956b0f92c7cbe7` |
 | Build-Erfolg | ja, `BUILD SUCCESSFUL` |
-| Dateiname | `cpp-studio-1.0.0-arm64.apk` |
+| Dateiname | `cpp-studio-1.0.1-arm64.apk` |
 | Enthalten | 5 Compiler-Binärdateien, Sysroot-Asset, alle Ressourcen |
 
 ## G. Abschlussstatus
 
 **EINGESCHRÄNKT FERTIG** – alle Kernfunktionen sind implementiert, der Build
 ist erfolgreich, die prüfbaren Teile sind getestet und die APK ist herunterladbar.
-Die Gerätetests fehlen; deshalb wird die App nicht als „fertig“ bezeichnet.
+Der Link-Fehler aus 1.0.0 ist behoben, aber noch nicht auf einem Gerät bestätigt.
 
 ## Testanleitung für das Tablet
 
-1. APK installieren, App starten. Warten, bis in der Konsole
+1. APK 1.0.1 installieren, App starten. Warten, bis in der Konsole
    „Compiler bereit: …“ steht (erster Start).
 2. Menü → **Compiler prüfen**. Erwartet: Kompilierausgabe und
    `Hello World!`, danach „Selbsttest bestanden“.

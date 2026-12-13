@@ -9,19 +9,19 @@ installieren, Compiler prüfen, Programm schreiben und starten.
 |---|---|
 | Gerät | Android-Tablet mit **arm64** (z. B. Samsung Galaxy Tab S10 FE) |
 | Android | 8.0 oder neuer |
-| Datei | `cpp-studio-1.0.0-arm64.apk` |
-| Größe | 94.923.206 Bytes (ca. 90,5 MiB) |
-| SHA-256 | `b7de1e0aefdee981223653460bd5414780e73478b5387d3d44891eb53ec0c281` |
+| Datei | `cpp-studio-1.0.1-arm64.apk` |
+| Größe | 94.924.250 Bytes (ca. 90,5 MiB) |
+| SHA-256 | `3fa42a72e15d14a8485d42f3721075eddb4f7678d91510518cb52a9a4533e081` |
 | Internet | nur für den Download nötig, die App arbeitet offline |
 
-Die Datei liegt im Projektordner unter `dist/cpp-studio-1.0.0-arm64.apk`.
+Die Datei liegt im Projektordner unter `dist/cpp-studio-1.0.1-arm64.apk`.
 Im Chat öffnet der Link in der rechten Leiste die Datei; dort kannst du sie
 herunterladen.
 
 Zusätzlich liegt sie auf einer Download-Seite mit direkter Datei:
 
 - Seite: <https://cppstudio-download-ebqwaa-preview.freebuff.site>
-- Datei: <https://cppstudio-download-ebqwaa-preview.freebuff.site/cpp-studio-1.0.0-arm64.apk>
+- Datei: <https://cppstudio-download-ebqwaa-preview.freebuff.site/cpp-studio-1.0.1-arm64.apk>
 
 ## 2. Datei auf das Tablet bringen
 
@@ -129,6 +129,7 @@ Mehr Testprogramme liegen in `tests/cpp/` im Repository.
 |---|---|---|
 | „App nicht installiert“ | falsche Architektur oder zu altes Android | Gerät muss arm64 und Android 8+ haben |
 | Play Protect blockiert | unbekannte Quelle | „Trotzdem installieren“ |
+| `` library "libclang-cpp.so" not found `` | alte Version 1.0.0 | Version 1.0.1 installieren, dort ist der Fehler behoben |
 | „Der Compiler antwortet nicht“ | Entpacken unvollständig oder Speicher voll | Speicherplatz prüfen, App-Daten löschen, App neu starten |
 | „Compiler wird vorbereitet …“ bleibt stehen | erster Start dauert | 30 Sekunden warten |
 | Kompilierung meldet `error:` | Fehler im Quellcode | Zeile in der Meldung prüfen, korrigieren, `F9` |

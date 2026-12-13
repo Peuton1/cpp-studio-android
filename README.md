@@ -10,13 +10,13 @@ Die App bringt dafür clang 18.1.8 und lld mit.
 ## Installieren
 
 Die vollständige Anleitung mit Fehlerbehebung steht in [INSTALL.md](INSTALL.md).
-Direkt zur Datei: <https://cppstudio-download-ebqwaa-preview.freebuff.site/cpp-studio-1.0.0-arm64.apk>
+Direkt zur Datei: <https://cppstudio-download-ebqwaa-preview.freebuff.site/cpp-studio-1.0.1-arm64.apk>
 
-1. `cpp-studio-1.0.0-arm64.apk` auf das Tablet kopieren und installieren
+1. `cpp-studio-1.0.1-arm64.apk` auf das Tablet kopieren und installieren
    (Android 8.0 oder neuer, arm64-Gerät, z. B. Samsung Galaxy Tab S10 FE).
    Die Datei liegt im Projektordner unter `dist/` und auf der Download-Seite
-   <https://cppstudio-download-ebqwaa-preview.freebuff.site>; Größe 94.923.206 Bytes,
-   SHA-256 `b7de1e0aefdee981223653460bd5414780e73478b5387d3d44891eb53ec0c281`.
+   <https://cppstudio-download-ebqwaa-preview.freebuff.site>; Größe 94.924.250 Bytes,
+   SHA-256 `3fa42a72e15d14a8485d42f3721075eddb4f7678d91510518cb52a9a4533e081`.
 2. Beim ersten Start entpackt die App einmalig den Compiler (ca. 50 MB,
    wenige Sekunden). Danach funktioniert alles offline.
 3. Menü → **Compiler prüfen** startet einen echten Testlauf:
@@ -54,7 +54,7 @@ Voraussetzungen: JDK 17, Android SDK (Platform 35, Build-Tools 35.0.0).
 bash tools/fetch-toolchain.sh   # holt den arm64-Compiler (einmalig, ca. 47 MB)
 bash tools/bootstrap.sh         # erzeugt gradle/wrapper/gradle-wrapper.jar
 ./gradlew assembleDebug         # APK: app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest     # 29 JVM-Tests
+./gradlew testDebugUnitTest     # 30 JVM-Tests
 bash tools/run-host-tests.sh    # 14 C++-Testprogramme auf dem Rechner
 ```
 
@@ -106,7 +106,7 @@ app/src/main/java/com/cppstudio/
   ui/StudioApp.kt              Oberfläche
   ui/StudioViewModel.kt        Zustand, Kompilieren, Ausführen
   ui/Theme.kt                  Material 3, Editorfarben
-app/src/test/java/...          29 JVM-Tests
+app/src/test/java/...          30 JVM-Tests
 app/src/main/jniLibs/          Compiler-Binärdateien (nicht im Git)
 app/src/main/assets/toolchain.zip  Header und Sysroot (nicht im Git)
 tests/cpp/                     C++-Testprogramme
