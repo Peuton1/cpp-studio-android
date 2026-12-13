@@ -52,6 +52,8 @@ class CommandBuilderTest {
         )
         assertTrue(command.contains("-L/data/app/lib/arm64"))
         assertTrue(command.contains("-Wl,--as-needed"))
+        // Android ignores LD_LIBRARY_PATH for apps, so the program needs a runpath.
+        assertTrue(command.contains("-Wl,-rpath,/data/app/lib/arm64"))
         assertEquals(
             listOf(
                 "/data/user/0/com.cppstudio/files/toolchain/sysroot/usr/lib/aarch64-linux-android",

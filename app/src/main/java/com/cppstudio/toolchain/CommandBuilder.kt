@@ -96,14 +96,15 @@ object CommandBuilder {
         }
         args += "-o"
         args += options.output
-        // This clang was built with CLANG_LINK_CLANG_DYLIB, so its driver appends
-        // `-lclang-cpp` to every link job. That library lives in the native library
-        // directory, not in the sysroot, so the linker needs that path. `--as-needed`
-        // drops the library again: user programs do not use clang symbols, and loading
-        // the ~50 MB library into every program would be wasted memory.
+        // The bundled clang was built with CLANG_LINK_CLANG_DYLIB and may append
+        // `-lclang-cpp` to a link job; the library lives in the native library
+        // directory. `--as-needed` drops it again when the program does not use it.
         args += "-Wl,--as-needed"
         args += "-L${paths.cppLibDir}"
         args += "-L${paths.nativeLibDir}"
+        // The built program needs libc++_shared.so at start. Android ignores
+        // LD_LIBRARY_PATH for apps, so the binary carries the path itself.
+        args += "-Wl,-rpath,${paths.nativeLibDir}"
         args += "-lc++_shared"
         return args
     }

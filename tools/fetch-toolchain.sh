@@ -34,6 +34,22 @@ cp "$CACHE/extract"/lib/arm64-v8a/libLLVM.so \
    "$ROOT/app/src/main/jniLibs/arm64-v8a/"
 cp "$CACHE/extract/assets/toolchain.zip" "$ROOT/app/src/main/assets/toolchain.zip"
 
+# Android's loader ignores LD_LIBRARY_PATH for apps and does not search the directory
+# of an executable. Without a run path the compiler stops with
+#   CANNOT LINK EXECUTABLE ".../libllvmtools.so": library "libclang-cpp.so" not found
+# DT_RUNPATH=$ORIGIN (supported since API 24) makes every library find its siblings
+# in the app's native library directory.
+PATCHELF="$(command -v patchelf || true)"
+if [ -z "$PATCHELF" ]; then
+  echo "Installing patchelf ..."
+  python3 -m pip install --quiet --upgrade patchelf
+  PATCHELF="$(python3 -c 'import sysconfig; print(sysconfig.get_path("scripts") + "/patchelf")')"
+fi
+for lib in libllvmtools.so libld-gnu-lld.so libclang-cpp.so libLLVM.so; do
+  "$PATCHELF" --set-rpath '$ORIGIN' "$ROOT/app/src/main/jniLibs/arm64-v8a/$lib"
+  printf '%-20s %s\n' "$lib" "$("$PATCHELF" --print-rpath "$ROOT/app/src/main/jniLibs/arm64-v8a/$lib")"
+done
+
 echo "jniLibs:"
 ls -l "$ROOT/app/src/main/jniLibs/arm64-v8a"
 echo "assets:"
